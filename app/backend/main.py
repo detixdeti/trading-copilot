@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.backend import config
 from app.backend.deps import get_cache, get_quelle  # re-export for dependency_overrides
-from app.backend.routen import status, suche, watchlist, chart
+from app.backend.routen import status, suche, watchlist, chart, journal, ideen, live as live_route
 
 app = FastAPI(title="Trading Copilot", version=config.VERSION)
 
@@ -19,3 +19,6 @@ app.include_router(status.router, prefix="/api")
 app.include_router(suche.router, prefix="/api")
 app.include_router(watchlist.router, prefix="/api")
 app.include_router(chart.router, prefix="/api")
+app.include_router(journal.router, prefix="/api")
+app.include_router(ideen.router, prefix="/api")
+app.include_router(live_route.router, prefix="/api")

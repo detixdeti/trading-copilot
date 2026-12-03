@@ -1,4 +1,4 @@
-import type { ChartAntwort, SucheAntwort, WatchlistAntwort, Zeitraum } from "./typen";
+import type { ChartAntwort, SucheAntwort, WatchlistAntwort, Zeitraum, JournalAntwort, IdeenAntwort } from "./typen";
 
 async function apiFetch<T>(pfad: string, optionen?: RequestInit): Promise<T> {
   const r = await fetch(pfad, optionen);
@@ -19,8 +19,10 @@ export function suche(q: string): Promise<SucheAntwort> {
   return apiFetch(`/api/suche?q=${encodeURIComponent(q)}`);
 }
 
-export function chart(isin: string, zeitraum: Zeitraum): Promise<ChartAntwort> {
-  return apiFetch(`/api/chart?isin=${encodeURIComponent(isin)}&zeitraum=${zeitraum}`);
+export function chart(isin: string, zeitraum: Zeitraum, atrAusZeitraum = false): Promise<ChartAntwort> {
+  const params = new URLSearchParams({ isin, zeitraum });
+  if (atrAusZeitraum) params.set("atr_aus_zeitraum", "true");
+  return apiFetch(`/api/chart?${params}`);
 }
 
 export function watchlistLaden(): Promise<WatchlistAntwort> {
@@ -33,4 +35,13 @@ export function watchlistSpeichern(isins: string[]): Promise<WatchlistAntwort> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ isins }),
   });
+}
+
+export function journalLaden(isin?: string): Promise<JournalAntwort> {
+  const params = isin ? `?isin=${encodeURIComponent(isin)}` : "";
+  return apiFetch(`/api/journal${params}`);
+}
+
+export function ideenLaden(isin: string): Promise<IdeenAntwort> {
+  return apiFetch(`/api/ideen?isin=${encodeURIComponent(isin)}`);
 }

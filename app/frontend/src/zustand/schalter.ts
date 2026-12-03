@@ -17,6 +17,7 @@ export interface Schalter {
     stop: boolean;
     journal: boolean;
     strategie: boolean;
+    atr_aus_zeitraum: boolean;
   };
   strategie: string;
   zeitzone: "boerse" | "berlin";
@@ -37,6 +38,7 @@ const STANDARD: Schalter = {
     stop: true,
     journal: true,
     strategie: false,
+    atr_aus_zeitraum: false,
   },
   strategie: "ausbruch20",
   zeitzone: "boerse",

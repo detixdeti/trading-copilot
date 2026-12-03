@@ -1,8 +1,10 @@
 import type { ChartAntwort } from "../api/typen";
+import type { LiveKursEvent } from "../api/live";
 
 interface Props {
   daten: ChartAntwort | null;
   laden: boolean;
+  livePreis?: LiveKursEvent | null;
 }
 
 function preisFormat(wert: number, dezimal = 2): string {
@@ -12,7 +14,13 @@ function preisFormat(wert: number, dezimal = 2): string {
   }).format(wert);
 }
 
-export default function KursKopf({ daten, laden }: Props) {
+function zeitVorX(ts: number): string {
+  const sekunden = Math.floor(Date.now() / 1000 - ts);
+  if (sekunden < 60) return `vor ${sekunden} s`;
+  return `vor ${Math.floor(sekunden / 60)} min`;
+}
+
+export default function KursKopf({ daten, laden, livePreis }: Props) {
   if (!daten && !laden) return null;
 
   if (laden && !daten) {
