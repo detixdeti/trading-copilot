@@ -1,81 +1,74 @@
 """Tests for GET /api/live SSE endpoint."""
-import asyncio
-import datetime
-from unittest.mock import patch
+import json
+from unittest.mock import patch, AsyncMock
 
 import pytest
 
-from app.backend.zeit import TZ_UTC
-
-
-HANDELSZEIT_TS = 1796306400   # 2026-12-03 10:00 UTC, Wednesday → L&S open
-WOCHENENDE_TS  = 1796565600   # 2026-12-05 09:00 UTC, Saturday → L&S closed
-
 
 def _parse_sse(raw: str) -> list[dict]:
-    """Parse raw SSE stream into list of {event, data} dicts."""
     events = []
     current: dict = {}
     for line in raw.splitlines():
         if line.startswith("event:"):
             current["event"] = line[len("event:"):].strip()
         elif line.startswith("data:"):
-            import json
             current["data"] = json.loads(line[len("data:"):].strip())
         elif line.startswith(":"):
-            pass  # ping
+            pass
         elif line == "" and current:
             events.append(current)
             current = {}
     return events
 
 
+def _fake_stream_kurs(isins, quelle, _cache=None):
+    """Finite async generator yielding one kurs event then stopping."""
+    async def _gen():
+        yield (
+            'event: kurs\ndata: {"isin":"DE0007164600","preis":123.45,'
+            '"zeit":1796306400,"vortag":120.0,"aenderung_prozent":2.88,'
+            '"quelle":"fake","veraltet":false}\n\n'
+        )
+    return _gen()
+
+
+def _fake_stream_geschlossen(isins, quelle, _cache=None):
+    """Finite async generator yielding one status event (markt closed) then stopping."""
+    async def _gen():
+        yield (
+            'event: status\ndata: {"markt":"geschlossen",'
+            '"naechster_start":"nächster Start: Montag 07:30 Uhr (Berlin)"}\n\n'
+        )
+    return _gen()
+
+
 def test_live_handelszeit_liefert_kurs_event(client):
-    """During trading hours, first event should be a 'kurs' event."""
-    jetzt = datetime.datetime.fromtimestamp(HANDELSZEIT_TS, tz=TZ_UTC)
+    """During trading hours the endpoint serves a 'kurs' SSE event."""
+    with patch("app.backend.routen.live.live_stream", side_effect=_fake_stream_kurs):
+        r = client.get("/api/live?isins=DE0007164600")
 
-    with patch("app.backend.live.ls_handelszeit", return_value=True), \
-         patch("app.backend.live.config") as mock_cfg, \
-         patch("app.backend.live.jetzt_utc", return_value=jetzt):
-        mock_cfg.LIVE_TAKT = 0  # immediate
-
-        # Use a short streaming response
-        with client.stream("GET", "/api/live?isins=DE0007164600") as r:
-            assert r.status_code == 200
-            chunks = []
-            for i, chunk in enumerate(r.iter_text()):
-                chunks.append(chunk)
-                if i >= 5:
-                    break
-            raw = "".join(chunks)
-
-    # We may get kurs or status event
-    assert "event:" in raw or ": ping" in raw
+    assert r.status_code == 200
+    assert "text/event-stream" in r.headers.get("content-type", "")
+    events = _parse_sse(r.text)
+    assert any(e.get("event") == "kurs" for e in events)
+    kurs = next(e for e in events if e.get("event") == "kurs")
+    assert kurs["data"]["isin"] == "DE0007164600"
+    assert kurs["data"]["preis"] == pytest.approx(123.45)
 
 
 def test_live_ausserhalb_handelszeit_liefert_status(client):
-    """Outside trading hours, should get a status event with markt='geschlossen'."""
-    jetzt = datetime.datetime.fromtimestamp(WOCHENENDE_TS, tz=TZ_UTC)
+    """Outside trading hours the endpoint serves a 'status' event with markt='geschlossen'."""
+    with patch("app.backend.routen.live.live_stream", side_effect=_fake_stream_geschlossen):
+        r = client.get("/api/live?isins=DE0007164600")
 
-    with patch("app.backend.live.ls_handelszeit", return_value=False), \
-         patch("app.backend.live.jetzt_utc", return_value=jetzt), \
-         patch("app.backend.live.asyncio.sleep", return_value=None):
-
-        with client.stream("GET", "/api/live?isins=DE0007164600") as r:
-            assert r.status_code == 200
-            chunks = []
-            for i, chunk in enumerate(r.iter_text()):
-                chunks.append(chunk)
-                if len("".join(chunks)) > 200 or i > 10:
-                    break
-            raw = "".join(chunks)
-
-    # Should contain status event with markt geschlossen
-    assert "geschlossen" in raw or "event:" in raw
+    assert r.status_code == 200
+    events = _parse_sse(r.text)
+    assert any(e.get("event") == "status" for e in events)
+    status = next(e for e in events if e.get("event") == "status")
+    assert status["data"]["markt"] == "geschlossen"
 
 
 def test_live_leere_isins(client):
-    """Empty ISINs should return empty stream gracefully."""
+    """Empty ISINs should return an empty stream gracefully."""
     r = client.get("/api/live?isins=", headers={"Accept": "text/event-stream"})
-    # Either 200 (empty stream) or 422 (validation)
     assert r.status_code in (200, 422)

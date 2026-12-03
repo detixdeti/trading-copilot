@@ -21,11 +21,14 @@ import { zeichneTrendlinien } from "./ebenen/trendlinien";
 import { zeichneZonen } from "./ebenen/zonen";
 import { zeichneEroeffnung } from "./ebenen/eroeffnung";
 import { zeichneStop } from "./ebenen/stop";
+import { zeichneJournalLinien } from "./ebenen/journal";
 import { erstelleRsiChart, aktualisiereRsi } from "./ebenen/rsi";
+import type { JournalLinie } from "../api/typen";
 
 interface Props {
   daten: ChartAntwort | null;
   schalter: Schalter;
+  journalLinien?: JournalLinie[];
   hoehe?: number;
 }
 
@@ -43,7 +46,7 @@ const CHART_OPTIONEN = {
   timeScale: { borderColor: "#334155", timeVisible: true },
 };
 
-export default function ChartBereich({ daten, schalter, hoehe = 480 }: Props) {
+export default function ChartBereich({ daten, schalter, journalLinien, hoehe = 480 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rsiContainerRef = useRef<HTMLDivElement>(null);
 
@@ -183,6 +186,10 @@ export default function ChartBereich({ daten, schalter, hoehe = 480 }: Props) {
       }
     }
 
+    if (journalLinien && journalLinien.length > 0) {
+      overlaySerien.current.push(...zeichneJournalLinien(chart, kerzen, journalLinien));
+    }
+
     chart.timeScale().fitContent();
 
     // RSI
@@ -194,7 +201,7 @@ export default function ChartBereich({ daten, schalter, hoehe = 480 }: Props) {
         rsiChartRef.current.timeScale().setVisibleLogicalRange(range);
       }
     }
-  }, [daten, schalter.ebenen]);
+  }, [daten, schalter.ebenen, journalLinien]);
 
   if (!daten) {
     return (

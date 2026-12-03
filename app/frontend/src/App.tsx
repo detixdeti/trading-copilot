@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
-import type { ChartAntwort, Instrument } from "./api/typen";
-import { chart as chartLaden, watchlistLaden, watchlistSpeichern } from "./api/client";
+import type { ChartAntwort, Instrument, JournalLinie } from "./api/typen";
+import { chart as chartLaden, watchlistLaden, watchlistSpeichern, journalLaden } from "./api/client";
+import { useLiveKurs } from "./api/live";
 import { laden as schalterLaden, speichern as schalterSpeichern } from "./zustand/schalter";
 import type { Schalter } from "./zustand/schalter";
 import ChartBereich from "./chart/ChartBereich";
@@ -10,9 +11,12 @@ import ZeitraumWahl from "./komponenten/ZeitraumWahl";
 import KursKopf from "./komponenten/KursKopf";
 import Fusszeile from "./komponenten/Fusszeile";
 import EbenenSchalter from "./komponenten/EbenenSchalter";
+import JournalBox from "./komponenten/JournalBox";
+import IdeenBox from "./komponenten/IdeenBox";
 import type { Zeitraum } from "./api/typen";
 
 type SidebarTab = "watchlist" | "ebenen";
+type ContentTab = "chart" | "trades" | "ideen";
 
 export default function App() {
   const [schalter, setSchalter] = useState<Schalter>(schalterLaden);
@@ -21,6 +25,12 @@ export default function App() {
   const [laden, setLaden] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("watchlist");
+  const [contentTab, setContentTab] = useState<ContentTab>("chart");
+  const [journalLinien, setJournalLinien] = useState<JournalLinie[]>([]);
+
+  const watchlistIsins = watchlist.map((e) => e.isin);
+  const liveKurse = useLiveKurs(watchlistIsins);
+  const aktiverLiveKurs = schalter.isin ? (liveKurse.get(schalter.isin) ?? null) : null;
 
   useEffect(() => {
     schalterSpeichern(schalter);
@@ -54,6 +64,20 @@ export default function App() {
       chartNeuLaden(schalter.isin, schalter.zeitraum, schalter.ebenen.atr_aus_zeitraum);
     }
   }, [schalter.isin, schalter.zeitraum, schalter.ebenen.atr_aus_zeitraum, chartNeuLaden]);
+
+  // Load journal lines for chart overlay
+  useEffect(() => {
+    if (!schalter.isin) {
+      setJournalLinien([]);
+      return;
+    }
+    journalLaden(schalter.isin)
+      .then((r) => {
+        const alleLinien: JournalLinie[] = r.trades.flatMap((t) => t.linien);
+        setJournalLinien(alleLinien);
+      })
+      .catch(() => setJournalLinien([]));
+  }, [schalter.isin]);
 
   async function instrumentWaehlen(inst: Instrument) {
     const bereitsVorhanden = watchlist.some((e) => e.isin === inst.isin);
@@ -96,7 +120,7 @@ export default function App() {
           <Suche onWahl={instrumentWaehlen} />
         </div>
 
-        {/* Tab-Leiste */}
+        {/* Sidebar Tab-Leiste */}
         <div className="flex border-b border-slate-800">
           {(["watchlist", "ebenen"] as SidebarTab[]).map((tab) => (
             <button
@@ -132,11 +156,28 @@ export default function App() {
       {/* Hauptbereich */}
       <main className="flex-1 flex flex-col min-w-0 p-3 gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <KursKopf daten={chartDaten} laden={laden} />
+          <KursKopf daten={chartDaten} laden={laden} livePreis={aktiverLiveKurs} />
           <ZeitraumWahl
             aktiv={schalter.zeitraum}
             onChange={(z) => setSchalter((s) => ({ ...s, zeitraum: z }))}
           />
+        </div>
+
+        {/* Content Tab-Leiste */}
+        <div className="flex border-b border-slate-800 -mx-0">
+          {(["chart", "trades", "ideen"] as ContentTab[]).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setContentTab(tab)}
+              className={`px-4 py-1.5 text-xs font-medium transition-colors ${
+                contentTab === tab
+                  ? "text-blue-400 border-b-2 border-blue-500"
+                  : "text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              {tab === "chart" ? "Chart" : tab === "trades" ? "Trades" : "Ideen"}
+            </button>
+          ))}
         </div>
 
         {fehler && (
@@ -146,7 +187,28 @@ export default function App() {
         )}
 
         <div className="flex-1">
-          <ChartBereich daten={chartDaten} schalter={schalter} />
+          {contentTab === "chart" && (
+            <ChartBereich
+              daten={chartDaten}
+              schalter={schalter}
+              journalLinien={journalLinien}
+            />
+          )}
+          {contentTab === "trades" && schalter.isin && (
+            <div className="max-w-lg">
+              <JournalBox isin={schalter.isin} livePreis={aktiverLiveKurs} />
+            </div>
+          )}
+          {contentTab === "ideen" && schalter.isin && (
+            <div className="max-w-lg">
+              <IdeenBox isin={schalter.isin} />
+            </div>
+          )}
+          {!schalter.isin && contentTab !== "chart" && (
+            <p className="text-slate-500 text-sm py-8 text-center">
+              Kein Instrument gewählt
+            </p>
+          )}
         </div>
 
         <Fusszeile text={chartDaten?.fusszeile ?? null} />

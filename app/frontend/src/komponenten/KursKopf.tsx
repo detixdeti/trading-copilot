@@ -38,24 +38,34 @@ export default function KursKopf({ daten, laden, livePreis }: Props) {
   const letzteKerze = kerzen[kerzen.length - 1];
   if (!letzteKerze) return null;
 
-  const tagesGewinn = letzteKerze.c - letzteKerze.o;
-  const tagesProzent = letzteKerze.o > 0 ? (tagesGewinn / letzteKerze.o) * 100 : 0;
-  const positiv = tagesGewinn >= 0;
+  const anzeigPreis = livePreis ? livePreis.preis : letzteKerze.c;
+  const vortag = livePreis?.vortag ?? letzteKerze.o;
+  const delta = anzeigPreis - vortag;
+  const deltaProzent = vortag > 0 ? (delta / vortag) * 100 : 0;
+  const positiv = delta >= 0;
+  const isVeraltet = livePreis ? livePreis.veraltet : veraltet;
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1 py-2">
       <span className="font-semibold text-slate-100">{instrument.name}</span>
       <span className="text-slate-400 text-sm">{instrument.yahoo}</span>
       <span className="text-xl font-bold text-slate-50 tabular-nums">
-        {preisFormat(letzteKerze.c)} {daten.waehrung}
+        {positiv ? "▲" : "▼"}{" "}
+        <span className={positiv ? "text-green-400" : "text-red-400"}>
+          {preisFormat(anzeigPreis)}
+        </span>{" "}
+        <span className="text-sm text-slate-400">{daten.waehrung}</span>
       </span>
       <span className={`text-sm font-medium tabular-nums ${positiv ? "text-green-400" : "text-red-400"}`}>
-        {positiv ? "+" : ""}{preisFormat(tagesGewinn)} ({positiv ? "+" : ""}{preisFormat(tagesProzent, 2)} %)
+        {positiv ? "+" : ""}{preisFormat(delta)} ({positiv ? "+" : ""}{preisFormat(deltaProzent, 2)} %)
       </span>
+      {livePreis && (
+        <span className="text-xs text-slate-500">{zeitVorX(livePreis.zeit)}</span>
+      )}
       {fx_anzeige && (
         <span className="text-xs text-slate-500">{fx_anzeige}</span>
       )}
-      {veraltet && (
+      {isVeraltet && (
         <span className="text-xs text-amber-400 ml-auto">⚠ veraltet</span>
       )}
     </div>
