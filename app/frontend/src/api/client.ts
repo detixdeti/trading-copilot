@@ -45,3 +45,11 @@ export function journalLaden(isin?: string): Promise<JournalAntwort> {
 export function ideenLaden(isin: string): Promise<IdeenAntwort> {
   return apiFetch(`/api/ideen?isin=${encodeURIComponent(isin)}`);
 }
+
+export function strategieLaden(
+  isin: string,
+  name: string,
+  seite: "long" | "short" = "long",
+): Promise<import("./typen").StrategieAntwort> {
+  return apiFetch(`/api/strategie?${new URLSearchParams({ isin, name, seite })}`);
+}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import type { Alarm } from "./typen";
 
 export interface LiveKursEvent {
   isin: string;
@@ -10,11 +11,21 @@ export interface LiveKursEvent {
   veraltet: boolean;
 }
 
-export function useLiveKurs(isins: string[]): Map<string, LiveKursEvent> {
+export interface LiveErgebnis {
+  kurse: Map<string, LiveKursEvent>;
+  neueAlarme: Alarm[];
+}
+
+export function useLiveKurs(
+  isins: string[],
+  onAlarm?: (alarme: Alarm[]) => void,
+): Map<string, LiveKursEvent> {
   const [kurse, setKurse] = useState<Map<string, LiveKursEvent>>(new Map());
   const esRef = useRef<EventSource | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectDelay = useRef(2000);
+  const onAlarmRef = useRef(onAlarm);
+  onAlarmRef.current = onAlarm;
 
   useEffect(() => {
     if (isins.length === 0) {
@@ -41,6 +52,15 @@ export function useLiveKurs(isins: string[]): Map<string, LiveKursEvent> {
           });
         } catch {
           // ignore parse error
+        }
+      });
+
+      es.addEventListener("alarm", (e) => {
+        try {
+          const alarme: Alarm[] = JSON.parse(e.data);
+          if (alarme.length > 0) onAlarmRef.current?.(alarme);
+        } catch {
+          // ignore
         }
       });
 

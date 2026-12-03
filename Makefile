@@ -1,4 +1,4 @@
-.PHONY: setup dev test lint
+.PHONY: setup dev test lint container container-run
 
 setup:
 	uv sync --extra dev
@@ -14,3 +14,16 @@ test:
 
 lint:
 	uv run ruff check app tests
+
+# Build a Podman/Docker container image
+container:
+	npm --prefix app/frontend run build
+	podman build -t trading-copilot:latest .
+
+# Run the built container (port 8000 → 8000, trader/ mounted read-only)
+container-run:
+	podman run --rm -it \
+		-p 8000:8000 \
+		-v "$(PWD)/trader:/app/trader:ro,Z" \
+		-v "$(PWD)/app/data:/app/app/data:Z" \
+		trading-copilot:latest

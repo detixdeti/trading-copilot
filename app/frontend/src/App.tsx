@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { ChartAntwort, Instrument, JournalLinie } from "./api/typen";
+import type { ChartAntwort, Instrument, JournalLinie, Alarm } from "./api/typen";
 import { chart as chartLaden, watchlistLaden, watchlistSpeichern, journalLaden } from "./api/client";
 import { useLiveKurs } from "./api/live";
 import { laden as schalterLaden, speichern as schalterSpeichern } from "./zustand/schalter";
@@ -13,10 +13,13 @@ import Fusszeile from "./komponenten/Fusszeile";
 import EbenenSchalter from "./komponenten/EbenenSchalter";
 import JournalBox from "./komponenten/JournalBox";
 import IdeenBox from "./komponenten/IdeenBox";
+import StrategiePanel from "./komponenten/StrategiePanel";
+import AlarmBanner from "./komponenten/AlarmBanner";
+import { verarbeiteAlarme } from "./alarme/benachrichtigung";
 import type { Zeitraum } from "./api/typen";
 
 type SidebarTab = "watchlist" | "ebenen";
-type ContentTab = "chart" | "trades" | "ideen";
+type ContentTab = "chart" | "trades" | "ideen" | "strategie";
 
 export default function App() {
   const [schalter, setSchalter] = useState<Schalter>(schalterLaden);
@@ -27,9 +30,17 @@ export default function App() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("watchlist");
   const [contentTab, setContentTab] = useState<ContentTab>("chart");
   const [journalLinien, setJournalLinien] = useState<JournalLinie[]>([]);
+  const [alarme, setAlarme] = useState<Alarm[]>([]);
 
   const watchlistIsins = watchlist.map((e) => e.isin);
-  const liveKurse = useLiveKurs(watchlistIsins);
+
+  const handleAlarme = useCallback((neuAlarme: Alarm[]) => {
+    verarbeiteAlarme(neuAlarme, (alarm) => {
+      setAlarme((prev) => [...prev, alarm]);
+    });
+  }, []);
+
+  const liveKurse = useLiveKurs(watchlistIsins, handleAlarme);
   const aktiverLiveKurs = schalter.isin ? (liveKurse.get(schalter.isin) ?? null) : null;
 
   useEffect(() => {
@@ -110,6 +121,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
+      <AlarmBanner alarme={alarme} />
       {/* Sidebar */}
       <aside className="w-full md:w-56 shrink-0 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col">
         <div className="p-3 border-b border-slate-800">
@@ -165,7 +177,7 @@ export default function App() {
 
         {/* Content Tab-Leiste */}
         <div className="flex border-b border-slate-800 -mx-0">
-          {(["chart", "trades", "ideen"] as ContentTab[]).map((tab) => (
+          {(["chart", "trades", "ideen", "strategie"] as ContentTab[]).map((tab) => (
             <button
               key={tab}
               onClick={() => setContentTab(tab)}
@@ -175,7 +187,13 @@ export default function App() {
                   : "text-slate-500 hover:text-slate-300"
               }`}
             >
-              {tab === "chart" ? "Chart" : tab === "trades" ? "Trades" : "Ideen"}
+              {tab === "chart"
+                ? "Chart"
+                : tab === "trades"
+                ? "Trades"
+                : tab === "ideen"
+                ? "Ideen"
+                : "Strategie"}
             </button>
           ))}
         </div>
@@ -203,6 +221,13 @@ export default function App() {
             <div className="max-w-lg">
               <IdeenBox isin={schalter.isin} />
             </div>
+          )}
+          {contentTab === "strategie" && schalter.isin && (
+            <StrategiePanel
+              isin={schalter.isin}
+              aktiveName={schalter.strategie}
+              onNameChange={(name) => setSchalter((s) => ({ ...s, strategie: name }))}
+            />
           )}
           {!schalter.isin && contentTab !== "chart" && (
             <p className="text-slate-500 text-sm py-8 text-center">

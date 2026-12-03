@@ -215,3 +215,41 @@ export interface IdeenAntwort {
   schlagzeilen: IdeenSchlagzeile[];
   fusszeile: string;
 }
+
+// --- Strategie ---
+export interface StrategieSignal {
+  t: number;
+  richtung: "hoch" | "tief";
+  text: string;
+}
+
+export interface StrategieKennzahlen {
+  anzahl: number;
+  treffer_prozent: number;
+  schnitt_prozent: number;
+  bester_prozent: number;
+  schlechtester_prozent: number;
+  hinweis: string | null;
+  abgedeckte_tage: number;
+}
+
+export interface StrategieAntwort {
+  strategie: string;
+  titel: string;
+  zeitraum: string;
+  von: string;
+  bis: string;
+  regel: string;
+  signale: StrategieSignal[];
+  kennzahlen: StrategieKennzahlen;
+  fusszeile: string;
+}
+
+// --- Alarm ---
+export interface Alarm {
+  art: string;
+  isin: string;
+  text: string;
+  preis: number;
+  t: number;
+}

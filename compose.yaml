@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    image: trading-copilot:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      # trader/ is private (journal.json + config.json) – mount read-only
+      - ./trader:/app/trader:ro
+      # SQLite cache – persisted between restarts
+      - ./app/data:/app/app/data
+    environment:
+      - APP_FAKE=0
+    restart: unless-stopped
