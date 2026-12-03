@@ -1,0 +1,55 @@
+import type { ChartAntwort } from "../api/typen";
+
+interface Props {
+  daten: ChartAntwort | null;
+  laden: boolean;
+}
+
+function preisFormat(wert: number, dezimal = 2): string {
+  return new Intl.NumberFormat("de-DE", {
+    minimumFractionDigits: dezimal,
+    maximumFractionDigits: dezimal,
+  }).format(wert);
+}
+
+export default function KursKopf({ daten, laden }: Props) {
+  if (!daten && !laden) return null;
+
+  if (laden && !daten) {
+    return (
+      <div className="flex items-center gap-3 px-1 py-2 animate-pulse">
+        <div className="h-5 w-32 bg-slate-700 rounded" />
+        <div className="h-5 w-20 bg-slate-700 rounded" />
+      </div>
+    );
+  }
+
+  if (!daten) return null;
+
+  const { instrument, kerzen, veraltet, fx_anzeige } = daten;
+  const letzteKerze = kerzen[kerzen.length - 1];
+  if (!letzteKerze) return null;
+
+  const tagesGewinn = letzteKerze.c - letzteKerze.o;
+  const tagesProzent = letzteKerze.o > 0 ? (tagesGewinn / letzteKerze.o) * 100 : 0;
+  const positiv = tagesGewinn >= 0;
+
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1 py-2">
+      <span className="font-semibold text-slate-100">{instrument.name}</span>
+      <span className="text-slate-400 text-sm">{instrument.yahoo}</span>
+      <span className="text-xl font-bold text-slate-50 tabular-nums">
+        {preisFormat(letzteKerze.c)} {daten.waehrung}
+      </span>
+      <span className={`text-sm font-medium tabular-nums ${positiv ? "text-green-400" : "text-red-400"}`}>
+        {positiv ? "+" : ""}{preisFormat(tagesGewinn)} ({positiv ? "+" : ""}{preisFormat(tagesProzent, 2)} %)
+      </span>
+      {fx_anzeige && (
+        <span className="text-xs text-slate-500">{fx_anzeige}</span>
+      )}
+      {veraltet && (
+        <span className="text-xs text-amber-400 ml-auto">⚠ veraltet</span>
+      )}
+    </div>
+  );
+}

@@ -46,10 +46,11 @@ dist/
 .AppleDouble
 .LSOverride
 
-# SQLite
-app/data/cache.db
-app/data/*.db-shm
-app/data/*.db-wal
+# SQLite & App-Daten
+app/data/
+
+# uv virtualenv
+.venv/
 
 # Logs
 *.log
